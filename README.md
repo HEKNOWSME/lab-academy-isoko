@@ -20,7 +20,7 @@ A missing file gives `isoko: cannot load prices: [Errno 2] No such file or direc
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-pytest -q                          # 24 passed, 3 skipped (they need PostgreSQL, see below)
+pytest -q                          # 33 passed; skipped: 3 that need PostgreSQL (see below), 1 that needs boto3
 ISOKO_DATA=prices.csv uvicorn app:app --host 127.0.0.1 --port 8000 --no-access-log
 curl -s "http://127.0.0.1:8000/prices?market=Kabuga&item=Beans%20(dry)"
 ```
@@ -57,7 +57,7 @@ PostgreSQL and answers `201`; when the database is down it answers `503`, and th
 
 ```bash
 docker build -t isoko .                          # the image that runs Isoko: 146 MB of files, a user without rights
-docker build --target test -t isoko-test .       # the same base with the 24 tests run inside it, never shipped
+docker build --target test -t isoko-test .       # the same base with the tests run inside it, never shipped
 echo "DB_PASSWORD=$(openssl rand -hex 16)" > .env  # never in git
 docker compose up -d --build                     # Isoko 1.1 with PostgreSQL 17, a named volume and health checks
 ```
@@ -79,6 +79,21 @@ python farmers.py 40 60                          # 40 questions a second for 60 
 it. On 25 December 2026 it ran five times in a private test repository: all four jobs
 green on `main` (86 and 89 s), red with the rest skipped for a bad pull request, and an older run cancelled by a newer one.
 
+## Identity, networks and signed links (Labs 7 and 8)
+
+```bash
+pip install "moto[server]==5.2.7" boto3==1.45.8  # a pretend cloud, about 300 MB; not needed by Isoko itself
+moto_server -H 127.0.0.1 -p 8300                 # leave it running
+python rights.py                                 # needs cloud_rights.json from the course data beside it
+python gate.py                                   # a second terminal: the door on 8301 that checks signed links
+python photos.py put 2026/12-23-board-1.jpg 900  # a link for one photo; then: curl -T board.jpg "<link>"
+python network_check.py --mistake                # needs isoko_network.json from the course data; exit code 1 for an open door
+```
+
+There is no real account behind it. `cloud.py` ignores the AWS settings of the computer, uses made-up keys, and stops every request
+that wants to go to another address than 127.0.0.1. moto is not the real cloud: it accepts every signed link, does not enforce
+Block Public Access, and gets some policies wrong (`tools/compare_policies.py` shows which).
+
 ## Files
 
 | File | What it is |
@@ -92,6 +107,10 @@ green on `main` (86 and 89 s), red with the rest skipped for a bad pull request,
 | `.github/workflows/isoko.yml` | The pipeline for GitHub Actions: test, build once, staging and production by digest. Lab 5 shows this file. |
 | `no_lock.py`, `canary.py`, `farmers.py` | Lab 6's laptop part: Isoko without its lock, a proxy with a stop rule, and the load. Lab 6 shows these files. |
 | `test_isoko.py` | The course copies it as `data/test_isoko.py`: keep the two identical. 24 tests: the core on the real price file, the HTTP answers, exit codes, and 8 threads at once (no 5xx, every log line whole). |
+| `cloud.py`, `rights.py` | Lab 7's laptop part: the fence around boto3, and the story of the lost key on moto. Lab 7 shows both files. |
+| `policy.py`, `signed.py`, `network.py` | The policy evaluator, AWS Signature Version 4 for links, and the walk through a network; standard library only. The course copies them as `data/…`: keep them identical. |
+| `gate.py`, `photos.py`, `network_check.py` | Lab 8's laptop part: the door that checks signed links, the server that makes them, and the search for open doors. Lab 8 shows these files. |
+| `test_cloud.py` | 10 tests of these files. One compares our signature with boto3 and is skipped without it. |
 | `prices.csv` | WFP, *Rwanda - Food Prices* (HDX), CC BY-IGO 3.0: retail prices from January 2020 to August 2026. Same file as the course data. |
 | `logs/1.0.0`, `logs/1.0.1` | Isoko's own log and the clients' log of the same busy morning, recorded with `tools/replay.py`. |
 | `tools/replay.py` | Starts Isoko with uvicorn on 127.0.0.1:8217, sends 2,400 requests from 4 threads, kills it by force in the middle, starts it again and stops it. About a minute and a half. |
@@ -105,6 +124,11 @@ green on `main` (86 and 89 s), red with the rest skipped for a bad pull request,
 | `tools/record_load.py` | Isoko without its lock at a chosen load: counts 5xx answers and answers that differ from the right one. |
 | `tools/wrong_answers.py` | Shows that the missing lock also gives wrong prices with status 200, with examples. |
 | `tools/delivery_data.py` | Turns these recordings into `pipeline_runs.json`, `isoko_steps.json` and `release_runs.json`. |
+| `tools/record_cloud.py` | Lab 7: lets Isoko's five cloud programs work against moto through an invented calendar, writes down every call, plays the later ones again with small policies, and tries seven ways to lose a backup. |
+| `tools/make_photos.py` | Lab 8: six small invented photos with EXIF notes (needs Pillow). |
+| `tools/record_storage.py` | Lab 8: signed links from boto3, what moto does with them, and what a public bucket gives to a stranger. |
+| `tools/cloud_data.py` | Turns these recordings and AWS's lists into the five data files of Labs 7 and 8. |
+| `tools/compare_policies.py` | Asks `policy.py` and moto's own evaluator the same 5,984 questions, and four special cases. |
 | `tools/lock.py` | Lab 2's laptop script: DNS, then TCP, then TLS, with the standard library. |
 
 ## Version 1.0.1

@@ -1,0 +1,35 @@
+# Isoko 1.1 and its database (Lab 4 of the course).     docker compose up -d --build
+# Put the database password in a file .env beside this one (never in git):   DB_PASSWORD=<a long random word>
+name: isoko
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: isoko
+      POSTGRES_DB: isoko
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?put DB_PASSWORD in the file .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data       # the reports live here, outside every container
+    healthcheck:                              # ready means: it answers over the network
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "isoko", "--dbname", "isoko"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  isoko:
+    build: .
+    command: ["uvicorn", "reports:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      ISOKO_DATABASE_URL: postgresql://isoko:${DB_PASSWORD}@db:5432/isoko
+      ISOKO_UNTIL: "2026-07"                  # only for the lab: August 2026 arrives as reports
+    ports:
+      - "127.0.0.1:${ISOKO_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  pgdata:

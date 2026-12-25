@@ -1,0 +1,16 @@
+# What the builder never needs (Lab 3): a smaller context, and no local junk or secrets in an image.
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+logs
+recordings
+tools
+backups
+*.dump
+*.md
+Dockerfile
+compose*.yaml

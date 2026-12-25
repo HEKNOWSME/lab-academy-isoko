@@ -6,7 +6,7 @@ Lab 12: play the laptop part on a real Kubernetes (kind) and write down what hap
 
 It makes a cluster with the name `isoko` (one control plane, three workers), and deletes it at the end, also after an error. It keeps
 the images. It uses its own kubeconfig in a temporary folder and never reads the one of this computer. Port 8360 on 127.0.0.1.
-Disk: it refuses to start with less than 8 GB free. Then: python tools/cluster_data.py <course data folder> <recording.json>
+Disk: the cluster takes about 5 GB, and it refuses to start with less than 15 GB free. Then: python tools/cluster_data.py <course data folder> <recording.json>
 """
 import argparse
 import datetime
@@ -32,8 +32,8 @@ args.add_argument("--dry-run", action="store_true")
 a = args.parse_args()
 if not a.dry_run and not a.out:
     args.error("where should the recording go?")
-if not a.dry_run and shutil.disk_usage(HERE).free < 8e9:
-    sys.exit("less than 8 GB free: not started")
+if not a.dry_run and shutil.disk_usage(HERE).free < 15e9:
+    sys.exit("less than 15 GB free: not started")
 
 folder = Path(tempfile.mkdtemp(prefix="claudios-test-kind-"))
 env = {k: v for k, v in os.environ.items() if not k.startswith(("KUBE", "AWS_"))} | {"KUBECONFIG": str(folder / "kubeconfig")}

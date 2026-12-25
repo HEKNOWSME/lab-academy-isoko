@@ -119,14 +119,14 @@ tofu apply -concise plan.bin && rm plan.json     # the plan and the state hold t
 ```
 
 ```bash
-docker build -t isoko:1.1.0 .                    # Lab 12 needs Docker, kind 0.33 and kubectl, and about 8 GB of free space
+docker build -t isoko:1.1.0 .                    # Lab 12 needs Docker, kind 0.33 and kubectl, and about 15 GB of free space
 kind create cluster --config k8s/kind.yaml && kind load docker-image isoko:1.1.0 --name isoko
 kubectl apply -f k8s/isoko.yaml                  # three copies on three workers; http://127.0.0.1:8360
 kind delete cluster --name isoko
 ```
 
-The cluster part has not run on a real cluster yet (25 December 2026). The manifest is checked against the published schema of
-Kubernetes 1.37.0. `python tools/record_cluster.py <recording.json>` plays the whole part and writes down what happens.
+`python tools/record_cluster.py <recording.json>` plays the whole part and writes down what happens. It ran on 25 December 2026 on a
+GitHub machine (Ubuntu, 2 processors, 8 GB of memory) in under 5 minutes. The cluster needs about 5 GB inside Docker: have 15 GB free.
 
 ## Files
 

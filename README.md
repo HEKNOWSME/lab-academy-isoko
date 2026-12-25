@@ -20,7 +20,7 @@ A missing file gives `isoko: cannot load prices: [Errno 2] No such file or direc
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-pytest -q                          # 33 passed; skipped: 3 that need PostgreSQL (see below), 1 that needs boto3
+pytest -q                          # 36 passed; skipped: 3 that need PostgreSQL (see below), 1 that needs boto3
 ISOKO_DATA=prices.csv uvicorn app:app --host 127.0.0.1 --port 8000 --no-access-log
 curl -s "http://127.0.0.1:8000/prices?market=Kabuga&item=Beans%20(dry)"
 ```
@@ -94,6 +94,20 @@ There is no real account behind it. `cloud.py` ignores the AWS settings of the c
 that wants to go to another address than 127.0.0.1. moto is not the real cloud: it accepts every signed link, does not enforce
 Block Public Access, and gets some policies wrong (`tools/compare_policies.py` shows which).
 
+## A function, and the bill (Labs 9 and 10)
+
+```bash
+python function_host.py 10                       # a small home for functions on 8350; an instance ends after 10 s without work
+python crowd.py 6                                # a second terminal: six questions at the same moment
+moto_server -H 127.0.0.1 -p 8300                 # Lab 10: a fresh pretend cloud (moto, see above)
+python waste_check.py                            # needs cloud_prices.json from the course data; exit code 1 when it finds something
+python budget.py                                 # needs bill_2026-11.csv from the course data
+```
+
+`function_host.py` is not a cloud: a cold start here is a new process on your own computer. It speaks a small part of the public
+Lambda runtime API, so `function.py` keeps the same form there. The bill is invented; the prices in it are AWS's public list
+prices for Cape Town, read on 25 December 2026.
+
 ## Files
 
 | File | What it is |
@@ -110,6 +124,9 @@ Block Public Access, and gets some policies wrong (`tools/compare_policies.py` s
 | `cloud.py`, `rights.py` | Lab 7's laptop part: the fence around boto3, and the story of the lost key on moto. Lab 7 shows both files. |
 | `policy.py`, `signed.py`, `network.py` | The policy evaluator, AWS Signature Version 4 for links, and the walk through a network; standard library only. The course copies them as `data/…`: keep them identical. |
 | `gate.py`, `photos.py`, `network_check.py` | Lab 8's laptop part: the door that checks signed links, the server that makes them, and the search for open doors. Lab 8 shows these files. |
+| `function.py`, `runtime.py`, `function_host.py`, `crowd.py` | Lab 9's laptop part: Isoko as a function, the program inside an instance, the small provider, and several questions at once. Lab 9 shows these files. |
+| `waste_check.py`, `budget.py` | Lab 10's laptop part: the search for things that cost money and do nothing, and a budget with three alarms. Lab 10 shows these files. |
+| `test_function.py` | 3 tests of the function and its host; the last one needs the free ports 8350 to 8352. |
 | `test_cloud.py` | 10 tests of these files. One compares our signature with boto3 and is skipped without it. |
 | `prices.csv` | WFP, *Rwanda - Food Prices* (HDX), CC BY-IGO 3.0: retail prices from January 2020 to August 2026. Same file as the course data. |
 | `logs/1.0.0`, `logs/1.0.1` | Isoko's own log and the clients' log of the same busy morning, recorded with `tools/replay.py`. |
@@ -129,6 +146,10 @@ Block Public Access, and gets some policies wrong (`tools/compare_policies.py` s
 | `tools/record_storage.py` | Lab 8: signed links from boto3, what moto does with them, and what a public bucket gives to a stranger. |
 | `tools/cloud_data.py` | Turns these recordings and AWS's lists into the five data files of Labs 7 and 8. |
 | `tools/compare_policies.py` | Asks `policy.py` and moto's own evaluator the same 5,984 questions, and four special cases. |
+| `tools/read_trace.py` | Lab 9: reads one day of the Azure Functions Trace 2019 while it downloads, and keeps the services that have only web calls. |
+| `tools/read_prices.py` | Labs 9 and 10: AWS's public price lists for one region, without an account, as `prices.json`. |
+| `tools/time_cold_start.py` | Lab 9: times each step of a cold start on this computer. |
+| `tools/compute_data.py` | Turns these recordings into the six data files of Labs 9 and 10, and writes Isoko's invented November bill. |
 | `tools/lock.py` | Lab 2's laptop script: DNS, then TCP, then TLS, with the standard library. |
 
 ## Version 1.0.1

@@ -20,7 +20,7 @@ A missing file gives `isoko: cannot load prices: [Errno 2] No such file or direc
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-pytest -q                          # 36 passed; skipped: 3 that need PostgreSQL (see below), 1 that needs boto3
+pytest -q                          # 44 passed; skipped: 3 that need PostgreSQL (see below), 1 that needs boto3
 ISOKO_DATA=prices.csv uvicorn app:app --host 127.0.0.1 --port 8000 --no-access-log
 curl -s "http://127.0.0.1:8000/prices?market=Kabuga&item=Beans%20(dry)"
 ```
@@ -108,6 +108,26 @@ python budget.py                                 # needs bill_2026-11.csv from t
 Lambda runtime API, so `function.py` keeps the same form there. The bill is invented; the prices in it are AWS's public list
 prices for Cape Town, read on 25 December 2026.
 
+## Infrastructure as code, and Kubernetes (Labs 11 and 12)
+
+```bash
+cd infra                                         # OpenTofu 1.13 or newer (tofu); a folder server/ plays the servers, no cloud
+export TF_VAR_database_password=made-up-7431
+tofu init && tofu plan -concise -out=plan.bin
+tofu show -json plan.bin > plan.json && python ../plan_check.py plan.json     # exit code 1: a person must look at it
+tofu apply -concise plan.bin && rm plan.json     # the plan and the state hold the password in plain text: never in git
+```
+
+```bash
+docker build -t isoko:1.1.0 .                    # Lab 12 needs Docker, kind 0.33 and kubectl, and about 8 GB of free space
+kind create cluster --config k8s/kind.yaml && kind load docker-image isoko:1.1.0 --name isoko
+kubectl apply -f k8s/isoko.yaml                  # three copies on three workers; http://127.0.0.1:8360
+kind delete cluster --name isoko
+```
+
+The cluster part has not run on a real cluster yet (25 December 2026). The manifest is checked against the published schema of
+Kubernetes 1.37.0. `python tools/record_cluster.py <recording.json>` plays the whole part and writes down what happens.
+
 ## Files
 
 | File | What it is |
@@ -126,6 +146,10 @@ prices for Cape Town, read on 25 December 2026.
 | `gate.py`, `photos.py`, `network_check.py` | Lab 8's laptop part: the door that checks signed links, the server that makes them, and the search for open doors. Lab 8 shows these files. |
 | `function.py`, `runtime.py`, `function_host.py`, `crowd.py` | Lab 9's laptop part: Isoko as a function, the program inside an instance, the small provider, and several questions at once. Lab 9 shows these files. |
 | `waste_check.py`, `budget.py` | Lab 10's laptop part: the search for things that cost money and do nothing, and a budget with three alarms. Lab 10 shows these files. |
+| `infra/`, `plan_check.py` | Lab 11's laptop part: Isoko twice (production, staging) from one OpenTofu module, and the check of a plan. Lab 11 shows these files. |
+| `infra.py`, `cluster.py` | A planner in small, and simulations of a cluster with the default numbers of Kubernetes; standard library only. The course copies them as `data/…`: keep them identical. `cluster.py` reads `k8s_facts.json` from the folder where it runs. |
+| `k8s/` | Lab 12's laptop part: a kind cluster of four containers, and Isoko's Deployment and Service. Lab 12 shows these files. |
+| `test_infra.py` | 8 tests of `infra.py`, `plan_check.py` and `cluster.py`; two are skipped without the course data. |
 | `test_function.py` | 3 tests of the function and its host; the last one needs the free ports 8350 to 8352. |
 | `test_cloud.py` | 10 tests of these files. One compares our signature with boto3 and is skipped without it. |
 | `prices.csv` | WFP, *Rwanda - Food Prices* (HDX), CC BY-IGO 3.0: retail prices from January 2020 to August 2026. Same file as the course data. |
@@ -150,6 +174,10 @@ prices for Cape Town, read on 25 December 2026.
 | `tools/read_prices.py` | Labs 9 and 10: AWS's public price lists for one region, without an account, as `prices.json`. |
 | `tools/time_cold_start.py` | Lab 9: times each step of a cold start on this computer. |
 | `tools/compute_data.py` | Turns these recordings into the six data files of Labs 9 and 10, and writes Isoko's invented November bill. |
+| `tools/infra_data.py` | Lab 11: writes Isoko's invented cloud as code, state and real things, and 16 invented changes by hand; copies the OpenTofu recording. |
+| `tools/record_tofu.py` | Lab 11: plays the laptop part with a real `tofu` in a temporary folder and writes down plans, exit codes and the state. |
+| `tools/cluster_data.py` | Lab 12: the default numbers of Kubernetes with their pages, the invented nodes and silences, and later the recording. |
+| `tools/record_cluster.py` | Lab 12: plays the laptop part on a real kind cluster: a deleted copy, a frozen one, one that is too big, a silent node. Not run yet. |
 | `tools/lock.py` | Lab 2's laptop script: DNS, then TCP, then TLS, with the standard library. |
 
 ## Version 1.0.1

@@ -3,3 +3,9 @@ __pycache__/
 .venv/
 .env
 *.dump
+# Lab 11: what OpenTofu makes. The state and the plans hold passwords. Keep .terraform.lock.hcl in git.
+.terraform/
+*.tfstate*
+plan.bin
+plan.json
+infra/server/

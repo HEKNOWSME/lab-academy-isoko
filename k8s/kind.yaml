@@ -1,0 +1,13 @@
+# A cluster of four containers on your own laptop (Lab 12 of the course):   kind create cluster --config k8s/kind.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: isoko
+nodes:
+  - role: control-plane            # the part that decides. Isoko does not run here
+    extraPortMappings:
+      - containerPort: 30080       # the port of the Service, reachable only from this laptop
+        hostPort: 8360
+        listenAddress: "127.0.0.1"
+  - role: worker                   # three machines that do the work
+  - role: worker
+  - role: worker

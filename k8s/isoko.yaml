@@ -1,0 +1,56 @@
+# Isoko on Kubernetes (Lab 12 of the course):   kubectl apply -f k8s/isoko.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: isoko
+spec:
+  replicas: 3                                   # what we want: three copies, always
+  selector:
+    matchLabels: { app: isoko }                 # "mine" are all pods with this label
+  template:                                     # how one copy looks
+    metadata:
+      labels: { app: isoko }
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1                            # no node may have two copies more than another one
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor               # a dead node does not count
+          labelSelector:
+            matchLabels: { app: isoko }
+      tolerations:                              # leave a silent node after 30 seconds, not after 300
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+      containers:
+        - name: isoko
+          image: isoko:1.1.0
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }     # the scheduler reads this, not the real use
+          startupProbe:                         # it may need up to 30 x 2 seconds to start
+            httpGet: { path: /healthz, port: 8000 }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:                        # is this process still alive? If not: a new one
+            httpGet: { path: /healthz, port: 8000 }
+          readinessProbe:                       # may it get questions now?
+            httpGet: { path: /healthz, port: 8000 }
+            periodSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001                    # the user of the Dockerfile (Lab 3)
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service                                   # one name and one address for all copies that are ready
+metadata:
+  name: isoko
+spec:
+  type: NodePort
+  selector: { app: isoko }
+  ports:
+    - port: 80
+      targetPort: 8000
+      nodePort: 30080
